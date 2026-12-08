@@ -64,6 +64,9 @@ jobs:
         with:
           token: ${{ secrets.RHUB_TOKEN }}
           job-config: ${{ matrix.config.job-config }}
+      - uses: r-lib/actions/setup-tinytex@v2
+      - name: Install the LaTeX packages that the vignette needs
+        run: tlmgr install ae fancyvrb natbib rotating comment framed xcolor upquote float ec cm-super thumbpdf grfext epstopdf-pkg listings url amsfonts amsmath hyperref tools graphics
       - uses: r-hub/actions/run-check@v1
         with:
           token: ${{ secrets.RHUB_TOKEN }}
@@ -93,6 +96,9 @@ jobs:
         with:
           job-config: ${{ matrix.config.job-config }}
           token: ${{ secrets.RHUB_TOKEN }}
+      - uses: r-lib/actions/setup-tinytex@v2
+      - name: Install the LaTeX packages that the vignette needs
+        run: tlmgr install ae fancyvrb natbib rotating comment framed xcolor upquote float ec cm-super thumbpdf grfext epstopdf-pkg listings url amsfonts amsmath hyperref tools graphics
       - uses: r-hub/actions/run-check@v1
         with:
           job-config: ${{ matrix.config.job-config }}
