@@ -6,3 +6,4 @@
 ^vignettes/\.gitignore$
 ^testscripts
 ^cran-comments\.md$
+^\.github$
