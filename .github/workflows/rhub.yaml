@@ -64,9 +64,20 @@ jobs:
         with:
           token: ${{ secrets.RHUB_TOKEN }}
           job-config: ${{ matrix.config.job-config }}
-      - uses: r-lib/actions/setup-tinytex@v2
-      - name: Install the LaTeX packages that the vignette needs
-        run: tlmgr install ae fancyvrb natbib rotating comment framed xcolor upquote float ec cm-super thumbpdf grfext epstopdf-pkg listings url amsfonts amsmath hyperref tools graphics
+      - name: Install TinyTeX and the LaTeX packages that the vignette needs
+        run: |
+          install.packages("tinytex", repos = "https://cloud.r-project.org")
+          tinytex::install_tinytex(force = TRUE)
+          sty <- c("rotating", "comment", "ae", "thumbpdf", "upquote", "fancyvrb",
+                   "framed", "natbib", "listings", "grfext", "float", "bm", "amsfonts",
+                   "hyperref", "xcolor", "url", "alltt", "fontenc", "textcomp")
+          pkgs <- tinytex::parse_packages(files = c(paste0(sty, ".sty"), "ecrm1000.tfm", "sfrm1000.pfb"))
+          print(pkgs)
+          tinytex::tlmgr_install(pkgs)
+          bin <- file.path(tinytex::tinytex_root(), "bin")
+          cat(normalizePath(file.path(bin, list.files(bin)[1])), "\n",
+              sep = "", file = Sys.getenv("GITHUB_PATH"), append = TRUE)
+        shell: Rscript {0}
       - uses: r-hub/actions/run-check@v1
         with:
           token: ${{ secrets.RHUB_TOKEN }}
@@ -96,9 +107,20 @@ jobs:
         with:
           job-config: ${{ matrix.config.job-config }}
           token: ${{ secrets.RHUB_TOKEN }}
-      - uses: r-lib/actions/setup-tinytex@v2
-      - name: Install the LaTeX packages that the vignette needs
-        run: tlmgr install ae fancyvrb natbib rotating comment framed xcolor upquote float ec cm-super thumbpdf grfext epstopdf-pkg listings url amsfonts amsmath hyperref tools graphics
+      - name: Install TinyTeX and the LaTeX packages that the vignette needs
+        run: |
+          install.packages("tinytex", repos = "https://cloud.r-project.org")
+          tinytex::install_tinytex(force = TRUE)
+          sty <- c("rotating", "comment", "ae", "thumbpdf", "upquote", "fancyvrb",
+                   "framed", "natbib", "listings", "grfext", "float", "bm", "amsfonts",
+                   "hyperref", "xcolor", "url", "alltt", "fontenc", "textcomp")
+          pkgs <- tinytex::parse_packages(files = c(paste0(sty, ".sty"), "ecrm1000.tfm", "sfrm1000.pfb"))
+          print(pkgs)
+          tinytex::tlmgr_install(pkgs)
+          bin <- file.path(tinytex::tinytex_root(), "bin")
+          cat(normalizePath(file.path(bin, list.files(bin)[1])), "\n",
+              sep = "", file = Sys.getenv("GITHUB_PATH"), append = TRUE)
+        shell: Rscript {0}
       - uses: r-hub/actions/run-check@v1
         with:
           job-config: ${{ matrix.config.job-config }}
