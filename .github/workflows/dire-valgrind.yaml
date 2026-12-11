@@ -1,0 +1,56 @@
+# Checks the CRAN version of Dire under valgrind, with the CRAN version of
+# lbfgs, in R-hub's valgrind container (Fedora, R-devel, x86_64).
+
+name: Dire valgrind check
+
+on:
+  workflow_dispatch:
+
+jobs:
+  dire-valgrind:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    name: Dire with lbfgs from CRAN (valgrind)
+    container:
+      image: ghcr.io/r-hub/containers/valgrind:latest
+
+    steps:
+      - name: Install lbfgs and the dependencies of Dire from CRAN
+        run: |
+          options(repos = "https://cloud.r-project.org", Ncpus = 4)
+          install.packages(c("lbfgs", "haven", "foreach", "iterators", "Rcpp",
+                             "RcppArmadillo", "testthat", "withr", "doParallel"))
+          download.packages("Dire", ".", type = "source")
+          for (p in c("lbfgs", "haven", "testthat", "RcppArmadillo")) {
+            cat(p, as.character(packageVersion(p)), "\n")
+          }
+        shell: Rscript {0}
+      - name: Check Dire under valgrind
+        run: |
+          export VALGRIND_OPTS="--leak-check=full --show-leak-kinds=definite,indirect"
+          export _R_CHECK_FORCE_SUGGESTS_=false
+          R CMD check --use-valgrind --no-stop-on-test-error --no-manual --ignore-vignettes Dire_*.tar.gz || true
+        shell: bash
+      - name: Show the results
+        if: always()
+        run: |
+          cat Dire.Rcheck/00check.log
+          for f in Dire.Rcheck/Dire-Ex.Rout Dire.Rcheck/tests/*.Rout*; do
+            echo "===== $f"
+            cat "$f"
+          done
+          {
+            echo '```'
+            Rscript -e 'cat("lbfgs", as.character(packageVersion("lbfgs")), "\n")'
+            grep -h "^Status\|definitely lost:\|ERROR SUMMARY\|\[ FAIL" Dire.Rcheck/00check.log Dire.Rcheck/*.Rout Dire.Rcheck/tests/*.Rout*
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dire-valgrind-logs
+          path: |
+            Dire.Rcheck/00check.log
+            Dire.Rcheck/Dire-Ex.Rout
+            Dire.Rcheck/tests/*.Rout*
