@@ -15,6 +15,9 @@ jobs:
       image: ghcr.io/r-hub/containers/valgrind:latest
 
     steps:
+      - name: Install the system library that the R package fs needs
+        run: dnf install -y libuv-devel
+        shell: bash
       - name: Install lbfgs and the dependencies of Dire from CRAN
         run: |
           options(repos = "https://cloud.r-project.org", Ncpus = 4)
