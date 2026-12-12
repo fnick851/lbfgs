@@ -22,8 +22,8 @@ jobs:
       image: ghcr.io/r-hub/containers/valgrind:latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install the system library that the R package fs needs
-        run: dnf install -y libuv-devel
+      - name: Install the system library that the R package fs needs, and diff
+        run: dnf install -y libuv-devel diffutils
         shell: bash
       - name: Install lbfgs and the dependencies of Dire from CRAN
         run: Rscript .github/dire-checks/install-deps.R
@@ -95,8 +95,8 @@ jobs:
       image: ghcr.io/r-hub/containers/valgrind:latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install the system library that the R package fs needs
-        run: dnf install -y libuv-devel
+      - name: Install the system library that the R package fs needs, and diff
+        run: dnf install -y libuv-devel diffutils
         shell: bash
       - name: Install lbfgs and the dependencies of Dire from CRAN
         run: Rscript .github/dire-checks/install-deps.R

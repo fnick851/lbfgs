@@ -23,7 +23,7 @@ jobs:
       - name: Install the system library that the R package fs needs
         run: |
           if command -v dnf > /dev/null; then
-            dnf install -y libuv-devel
+            dnf install -y libuv-devel diffutils
           else
             apt-get update && apt-get install -y libuv1-dev
           fi
