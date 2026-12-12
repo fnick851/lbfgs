@@ -1,0 +1,125 @@
+# Tests a larger tolerance in 2 test comparisons of Dire, in R-hub's valgrind
+# container (Fedora, R-devel, x86_64), with lbfgs from CRAN.
+#   check    R CMD check without valgrind and with valgrind, for Dire 2.2.0
+#            (CRAN) and Dire 3.0.0 (GitHub), each unchanged and changed
+#   measure  the difference and the tolerance of each numeric comparison in
+#            the tests, without valgrind and with valgrind
+name: Dire tolerance test
+on:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    name: check ${{ matrix.source }} ${{ matrix.patch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        source: [cran, github]
+        patch: [none, tolerance, tolerance-names]
+    container:
+      image: ghcr.io/r-hub/containers/valgrind:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the system library that the R package fs needs
+        run: dnf install -y libuv-devel
+        shell: bash
+      - name: Install lbfgs and the dependencies of Dire from CRAN
+        run: Rscript .github/dire-checks/install-deps.R
+        shell: bash
+      - name: Make the Dire tarball
+        run: sh .github/dire-checks/prepare-dire.sh "${{ matrix.source }}" "${{ matrix.patch }}"
+        shell: bash
+      - name: Check Dire without valgrind
+        run: |
+          export _R_CHECK_FORCE_SUGGESTS_=false
+          mkdir plain
+          R CMD check --no-stop-on-test-error --no-manual --ignore-vignettes -o plain Dire_*.tar.gz || true
+        shell: bash
+      - name: Check Dire under valgrind
+        run: |
+          export VALGRIND_OPTS="--leak-check=full --show-leak-kinds=definite,indirect"
+          export _R_CHECK_FORCE_SUGGESTS_=false
+          mkdir valgrind
+          R CMD check --use-valgrind --no-stop-on-test-error --no-manual --ignore-vignettes -o valgrind Dire_*.tar.gz || true
+        shell: bash
+      - name: Show the results
+        if: always()
+        run: |
+          for mode in plain valgrind; do
+            echo "########## $mode"
+            cat "$mode/Dire.Rcheck/00check.log" || true
+            for f in "$mode"/Dire.Rcheck/Dire-Ex.Rout "$mode"/Dire.Rcheck/tests/*.Rout*; do
+              echo "===== $f"
+              cat "$f" || true
+            done
+          done
+          {
+            echo "### ${{ matrix.source }} ${{ matrix.patch }}"
+            echo '```'
+            R --version | head -1
+            Rscript -e 'for (p in c("lbfgs", "testthat")) cat(p, as.character(packageVersion(p)), "\n")'
+            ls Dire_*.tar.gz
+            for mode in plain valgrind; do
+              echo "== $mode"
+              grep -h "^Status\|definitely lost:\|ERROR SUMMARY\|\[ FAIL" "$mode"/Dire.Rcheck/00check.log "$mode"/Dire.Rcheck/*.Rout "$mode"/Dire.Rcheck/tests/*.Rout* || true
+            done
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: check-${{ matrix.source }}-${{ matrix.patch }}
+          path: |
+            work/patch.diff
+            plain/Dire.Rcheck/00check.log
+            plain/Dire.Rcheck/00install.out
+            plain/Dire.Rcheck/Dire-Ex.Rout
+            plain/Dire.Rcheck/tests/*.Rout*
+            valgrind/Dire.Rcheck/00check.log
+            valgrind/Dire.Rcheck/00install.out
+            valgrind/Dire.Rcheck/Dire-Ex.Rout
+            valgrind/Dire.Rcheck/tests/*.Rout*
+
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    name: measure ${{ matrix.source }}
+    strategy:
+      fail-fast: false
+      matrix:
+        source: [cran, github]
+    container:
+      image: ghcr.io/r-hub/containers/valgrind:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the system library that the R package fs needs
+        run: dnf install -y libuv-devel
+        shell: bash
+      - name: Install lbfgs and the dependencies of Dire from CRAN
+        run: Rscript .github/dire-checks/install-deps.R
+        shell: bash
+      - name: Make and install the unchanged Dire
+        run: |
+          sh .github/dire-checks/prepare-dire.sh "${{ matrix.source }}" none
+          R CMD INSTALL Dire_*.tar.gz
+        shell: bash
+      - name: Measure without valgrind
+        run: |
+          Rscript .github/dire-checks/diagnose.R work/Dire/tests/testthat measure-plain > measure-plain.txt 2>&1 || true
+          cat measure-plain.txt
+        shell: bash
+      - name: Measure under valgrind
+        run: |
+          R -d valgrind --vanilla -f .github/dire-checks/diagnose.R --args work/Dire/tests/testthat measure-valgrind > measure-valgrind.txt 2>&1 || true
+          cat measure-valgrind.txt
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: measure-${{ matrix.source }}
+          path: |
+            measure-plain.*
+            measure-valgrind.*
