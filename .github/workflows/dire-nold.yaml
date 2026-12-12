@@ -1,0 +1,55 @@
+# Measures the test comparisons of Dire in R-hub's container that has R-devel
+# without long double (no valgrind). If valgrind's lower long double precision
+# causes the 2 failures, the differences here are the same as under valgrind.
+# The step removes the line that skips 2 test files of Dire 2.2.0 when R has
+# no long double, so that the comparisons run.
+name: Dire without long double
+on:
+  workflow_dispatch:
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    name: measure ${{ matrix.source }} without long double
+    strategy:
+      fail-fast: false
+      matrix:
+        source: [cran, github]
+    container:
+      image: ghcr.io/r-hub/containers/nold:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the system library that the R package fs needs
+        run: |
+          if command -v dnf > /dev/null; then
+            dnf install -y libuv-devel
+          else
+            apt-get update && apt-get install -y libuv1-dev
+          fi
+        shell: bash
+      - name: Install lbfgs and the dependencies of Dire from CRAN
+        run: Rscript .github/dire-checks/install-deps.R
+        shell: bash
+      - name: Make and install the unchanged Dire
+        run: |
+          sh .github/dire-checks/prepare-dire.sh "${{ matrix.source }}" none
+          R CMD INSTALL Dire_*.tar.gz
+        shell: bash
+      - name: Run the tests as they are
+        run: |
+          Rscript .github/dire-checks/diagnose.R work/Dire/tests/testthat measure-nold-as-is > measure-nold-as-is.txt 2>&1 || true
+          cat measure-nold-as-is.txt
+        shell: bash
+      - name: Run the tests without the long double skip
+        run: |
+          sed -i '/^skip_if_not(capabilities()\["long.double"\])/d' work/Dire/tests/testthat/*.R
+          diff -r work/Dire.orig/tests work/Dire/tests || true
+          Rscript .github/dire-checks/diagnose.R work/Dire/tests/testthat measure-nold-no-skip > measure-nold-no-skip.txt 2>&1 || true
+          cat measure-nold-no-skip.txt
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: measure-nold-${{ matrix.source }}
+          path: measure-nold-*
