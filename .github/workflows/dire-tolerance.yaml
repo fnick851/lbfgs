@@ -5,6 +5,10 @@
 name: Dire tolerance test
 on:
   workflow_dispatch:
+    inputs:
+      patches:
+        description: JSON list of the changes to test
+        default: '["none", "tolerance", "tolerance-names", "tolerance-names-integer"]'
 
 jobs:
   check:
@@ -15,7 +19,7 @@ jobs:
       fail-fast: false
       matrix:
         source: [cran, github]
-        patch: [none, tolerance, tolerance-names]
+        patch: ${{ fromJSON(inputs.patches) }}
     container:
       image: ghcr.io/r-hub/containers/valgrind:latest
     steps:

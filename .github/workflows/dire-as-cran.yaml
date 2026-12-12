@@ -15,9 +15,9 @@ jobs:
       matrix:
         include:
           - {id: cran-unchanged, source: cran, patch: none, version: ""}
-          - {id: cran-changed-2.2.1, source: cran, patch: tolerance-names, version: "2.2.1"}
+          - {id: cran-changed-2.2.1, source: cran, patch: tolerance-names-integer, version: "2.2.1"}
           - {id: github-unchanged, source: github, patch: none, version: ""}
-          - {id: github-changed, source: github, patch: tolerance-names, version: ""}
+          - {id: github-changed, source: github, patch: tolerance-names-integer, version: ""}
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
     steps:
