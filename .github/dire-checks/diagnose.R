@@ -40,6 +40,19 @@ metric <- function(a, b) {
   sum(abs(a[keep] - b[keep])) / sum(abs(a[keep]))
 }
 
+# the tolerance that testthat takes from the arguments after `expected`:
+# an argument whose name starts "tolerance" (for example tol), or the first
+# argument without a name
+tolerance_of <- function(dots) {
+  nm <- names(dots)
+  if (is.null(nm)) nm <- rep("", length(dots))
+  named <- which(nm != "" & startsWith("tolerance", nm))
+  if (length(named) > 0) return(dots[[named[1]]])
+  unnamed <- which(nm == "")
+  if (length(unnamed) > 0) return(dots[[unnamed[1]]])
+  sqrt(.Machine$double.eps)
+}
+
 rec <- new.env()
 rec$rows <- list()
 
@@ -55,12 +68,13 @@ expect_equal <- function(object, expected, ...) {
   if (length(where) != 1) where <- NA_character_
   row <- list(where = where,
               label = paste(deparse(call[[2]]), collapse = " "),
-              tolerance = if (is.null(dots$tolerance)) sqrt(.Machine$double.eps) else dots$tolerance,
-              metric = NA_real_, all_equal = NA_character_)
+              tolerance = tolerance_of(dots),
+              metric = NA_real_, all_equal = NA_character_, testthat = NA)
   if (is.numeric(object) && is.numeric(expected)) {
     row$metric <- tryCatch(metric(object, expected), error = function(e) NA_real_)
     ae <- tryCatch(all.equal(object, expected, tolerance = 0), error = function(e) conditionMessage(e))
     row$all_equal <- if (isTRUE(ae)) "TRUE" else paste(ae, collapse = " | ")
+    row$testthat <- tryCatch(testthat::compare(object, expected, ...)$equal, error = function(e) NA)
     row$object <- object
     row$expected <- expected
   }
@@ -88,11 +102,12 @@ for (t in res) {
 }
 
 cat("\n== Numeric comparisons, largest ratio of difference to tolerance first\n")
+cat("difference: the measure that all.equal() compares with the tolerance. result: the decision of testthat.\n")
 rows <- Filter(function(r) !is.na(r$metric), rec$rows)
 tab <- do.call(rbind, lapply(rows, function(r) {
   data.frame(where = r$where, label = substr(r$label, 1, 70), tolerance = r$tolerance,
              difference = r$metric, ratio = r$metric / r$tolerance,
-             result = if (r$metric <= r$tolerance) "pass" else "FAIL",
+             result = if (is.na(r$testthat)) "NA" else if (r$testthat) "pass" else "FAIL",
              stringsAsFactors = FALSE)
 }))
 tab <- tab[order(-tab$ratio), ]
