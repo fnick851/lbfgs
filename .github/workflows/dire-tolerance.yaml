@@ -9,6 +9,12 @@ on:
       patches:
         description: JSON list of the changes to test
         default: '["none", "tolerance", "tolerance-names", "tolerance-names-integer"]'
+      sources:
+        description: JSON list of the Dire sources to test
+        default: '["cran", "github"]'
+      edsurvey:
+        description: Install EdSurvey, so that the tests that need it run (yes or no)
+        default: 'no'
 
 jobs:
   check:
@@ -18,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        source: [cran, github]
+        source: ${{ fromJSON(inputs.sources) }}
         patch: ${{ fromJSON(inputs.patches) }}
     container:
       image: ghcr.io/r-hub/containers/valgrind:latest
@@ -29,6 +35,10 @@ jobs:
         shell: bash
       - name: Install lbfgs and the dependencies of Dire from CRAN
         run: Rscript .github/dire-checks/install-deps.R
+        shell: bash
+      - name: Install EdSurvey
+        if: inputs.edsurvey == 'yes'
+        run: Rscript .github/dire-checks/install-edsurvey.R
         shell: bash
       - name: Make the Dire tarball
         run: sh .github/dire-checks/prepare-dire.sh "${{ matrix.source }}" "${{ matrix.patch }}"
@@ -73,7 +83,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: check-${{ matrix.source }}-${{ matrix.patch }}
+          name: check-${{ matrix.source }}-${{ matrix.patch }}${{ inputs.edsurvey == 'yes' && '-edsurvey' || '' }}
           path: |
             work/patch.diff
             plain/Dire.Rcheck/00check.log

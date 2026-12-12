@@ -6,6 +6,13 @@
 name: Dire without long double
 on:
   workflow_dispatch:
+    inputs:
+      patch:
+        description: The change to the tests (see prepare-dire.sh)
+        default: none
+      edsurvey:
+        description: Install EdSurvey, so that the tests that need it run (yes or no)
+        default: 'no'
 
 jobs:
   measure:
@@ -31,9 +38,13 @@ jobs:
       - name: Install lbfgs and the dependencies of Dire from CRAN
         run: Rscript .github/dire-checks/install-deps.R
         shell: bash
-      - name: Make and install the unchanged Dire
+      - name: Install EdSurvey
+        if: inputs.edsurvey == 'yes'
+        run: Rscript .github/dire-checks/install-edsurvey.R
+        shell: bash
+      - name: Make and install Dire
         run: |
-          sh .github/dire-checks/prepare-dire.sh "${{ matrix.source }}" none
+          sh .github/dire-checks/prepare-dire.sh "${{ matrix.source }}" "${{ inputs.patch }}"
           R CMD INSTALL Dire_*.tar.gz
         shell: bash
       - name: Run the tests as they are
@@ -44,12 +55,12 @@ jobs:
       - name: Run the tests without the long double skip
         run: |
           sed -i '/^skip_if_not(capabilities()\["long.double"\])/d' work/Dire/tests/testthat/*.R
-          diff -r work/Dire.orig/tests work/Dire/tests || true
+          grep -c 'skip_if_not(capabilities' work/Dire/tests/testthat/*.R || true
           Rscript .github/dire-checks/diagnose.R work/Dire/tests/testthat measure-nold-no-skip > measure-nold-no-skip.txt 2>&1 || true
           cat measure-nold-no-skip.txt
         shell: bash
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: measure-nold-${{ matrix.source }}
+          name: measure-nold-${{ matrix.source }}-${{ inputs.patch }}${{ inputs.edsurvey == 'yes' && '-edsurvey' || '' }}
           path: measure-nold-*
