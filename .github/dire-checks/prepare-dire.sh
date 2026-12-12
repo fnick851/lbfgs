@@ -1,9 +1,10 @@
 #!/bin/sh
-# Usage: prepare-dire.sh <cran|github> <none|tolerance|tolerance-names> [new version]
+# Usage: prepare-dire.sh <cran|github> <none|tolerance|tolerance-names|tolerance-names-integer> [new version]
 # Makes Dire_*.tar.gz in the current directory from the CRAN source (2.2.0) or
 # from the GitHub source (3.0.0), with the selected change to the tests.
 #   tolerance  a larger tolerance on the 2 comparisons that fail under valgrind
 #   names      dim, dimnames, levels in place of .Dim, .Dimnames, .Label
+#   integer    integer codes in the one factor that structure() makes from a double
 # The source tree stays in work/Dire, the change in work/patch.diff.
 # BUILD_FLAGS sets the options of R CMD build (default: --no-build-vignettes).
 # With NO_BUILD=1 the script stops before R CMD build.
@@ -34,7 +35,7 @@ tests=work/Dire/tests/testthat
 
 case "$patch" in
   none) ;;
-  tolerance|tolerance-names)
+  tolerance|tolerance-names|tolerance-names-integer)
     sed -i -E '/expect_equal\(mml1(Robust|Cluster)\$coef\[,"StdErr"\], mml1[RC]_SE_REF, /s/tolerance=sqrt\(\.Machine\$double\.eps\)\*20\)/tolerance=(.Machine$double.eps)^0.25)/' \
       "$tests/test-1-main.R"
     changed=$(diff work/Dire.orig/tests/testthat/test-1-main.R "$tests/test-1-main.R" | grep -c '^>' || true)
@@ -46,10 +47,20 @@ case "$patch" in
   *) echo "unknown patch: $patch" >&2; exit 2 ;;
 esac
 
-if [ "$patch" = tolerance-names ]; then
-  sed -i -E 's/\.Dimnames( *=)/dimnames\1/g; s/\.Dim( *=)/dim\1/g; s/\.Label( *=)/levels\1/g' "$tests"/*.R
-  if grep -n '\.Dim\|\.Label' "$tests"/*.R; then
-    echo "old structure() names are left in the tests" >&2
+case "$patch" in
+  tolerance-names*)
+    sed -i -E 's/\.Dimnames( *=)/dimnames\1/g; s/\.Dim( *=)/dim\1/g; s/\.Label( *=)/levels\1/g' "$tests"/*.R
+    if grep -n '\.Dim\|\.Label' "$tests"/*.R; then
+      echo "old structure() names are left in the tests" >&2
+      exit 1
+    fi
+    ;;
+esac
+
+if [ "$patch" = tolerance-names-integer ]; then
+  sed -i -E 's/ItemID = structure\(1,/ItemID = structure(1L,/' "$tests/test-3-gpcm.R"
+  if ! grep -q 'ItemID = structure(1L,' "$tests/test-3-gpcm.R"; then
+    echo "the integer change did not apply" >&2
     exit 1
   fi
 fi
