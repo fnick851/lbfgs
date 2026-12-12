@@ -104,6 +104,10 @@ for (t in res) {
 cat("\n== Numeric comparisons, largest ratio of difference to tolerance first\n")
 cat("difference: the measure that all.equal() compares with the tolerance. result: the decision of testthat.\n")
 rows <- Filter(function(r) !is.na(r$metric), rec$rows)
+if (length(rows) == 0) {
+  cat("no numeric comparison ran\n")
+  quit(status = 0)
+}
 tab <- do.call(rbind, lapply(rows, function(r) {
   data.frame(where = r$where, label = substr(r$label, 1, 70), tolerance = r$tolerance,
              difference = r$metric, ratio = r$metric / r$tolerance,
