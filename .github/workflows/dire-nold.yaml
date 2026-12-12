@@ -40,7 +40,7 @@ jobs:
         shell: bash
       - name: Install EdSurvey
         if: inputs.edsurvey == 'yes'
-        run: Rscript .github/dire-checks/install-edsurvey.R
+        run: sh .github/dire-checks/install-edsurvey.sh
         shell: bash
       - name: Make and install Dire
         run: |

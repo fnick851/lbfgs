@@ -38,7 +38,7 @@ jobs:
         shell: bash
       - name: Install EdSurvey
         if: inputs.edsurvey == 'yes'
-        run: Rscript .github/dire-checks/install-edsurvey.R
+        run: sh .github/dire-checks/install-edsurvey.sh
         shell: bash
       - name: Make the Dire tarball
         run: sh .github/dire-checks/prepare-dire.sh "${{ matrix.source }}" "${{ matrix.patch }}"
