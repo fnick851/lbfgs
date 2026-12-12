@@ -1,0 +1,48 @@
+# Measures the difference and the tolerance of each numeric comparison in the
+# tests of Dire, without valgrind and with valgrind, in R-hub's valgrind
+# container (Fedora, R-devel, x86_64), with lbfgs from CRAN.
+name: Dire test measurement
+on:
+  workflow_dispatch:
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    name: measure ${{ matrix.source }}
+    strategy:
+      fail-fast: false
+      matrix:
+        source: [cran, github]
+    container:
+      image: ghcr.io/r-hub/containers/valgrind:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the system library that the R package fs needs, and diff
+        run: dnf install -y libuv-devel diffutils
+        shell: bash
+      - name: Install lbfgs and the dependencies of Dire from CRAN
+        run: Rscript .github/dire-checks/install-deps.R
+        shell: bash
+      - name: Make and install the unchanged Dire
+        run: |
+          sh .github/dire-checks/prepare-dire.sh "${{ matrix.source }}" none
+          R CMD INSTALL Dire_*.tar.gz
+        shell: bash
+      - name: Measure without valgrind
+        run: |
+          Rscript .github/dire-checks/diagnose.R work/Dire/tests/testthat measure-plain > measure-plain.txt 2>&1 || true
+          cat measure-plain.txt
+        shell: bash
+      - name: Measure under valgrind
+        run: |
+          R -d valgrind --vanilla -f .github/dire-checks/diagnose.R --args work/Dire/tests/testthat measure-valgrind > measure-valgrind.txt 2>&1 || true
+          cat measure-valgrind.txt
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: measure-${{ matrix.source }}
+          path: |
+            measure-plain.*
+            measure-valgrind.*
